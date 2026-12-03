@@ -29,6 +29,7 @@ import pe.idat.ferreteria.model.Producto;
 import pe.idat.ferreteria.model.Rol;
 import pe.idat.ferreteria.model.TipoComprobante;
 import pe.idat.ferreteria.model.TipoMovimiento;
+import pe.idat.ferreteria.model.TurnoCaja;
 import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.model.Venta;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
@@ -44,6 +45,7 @@ class VentaServiceTest {
     private KardexService kardexService;
     private ProductoService productoService;
     private VentaService servicio;
+    private TurnoCajaRepository turnoRepository;
     private Producto martillo;
     private final Usuario vendedor = new Usuario("vendedor", "Vendedor de turno", "hash", Rol.VENDEDOR);
 
@@ -52,7 +54,7 @@ class VentaServiceTest {
         ventaRepository = mock(VentaRepository.class);
         kardexService = mock(KardexService.class);
         productoService = mock(ProductoService.class);
-        TurnoCajaRepository turnoRepository = mock(TurnoCajaRepository.class);
+        turnoRepository = mock(TurnoCajaRepository.class);
         UsuarioService usuarioService = mock(UsuarioService.class);
         servicio = new VentaService(ventaRepository, turnoRepository, productoService, kardexService,
                 mock(ClienteService.class), usuarioService);
@@ -62,8 +64,21 @@ class VentaServiceTest {
         martillo.setStock(24);
         when(productoService.buscarEntidad(1L)).thenReturn(martillo);
         when(usuarioService.buscarActivo("vendedor")).thenReturn(vendedor);
-        when(turnoRepository.findByUsuarioUsuarioAndAbiertoTrue("vendedor")).thenReturn(Optional.empty());
+        when(turnoRepository.findByUsuarioUsuarioAndAbiertoTrue("vendedor"))
+                .thenReturn(Optional.of(new TurnoCaja(vendedor, new BigDecimal("100.00"))));
         when(ventaRepository.save(any(Venta.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test
+    void sinTurnoDeCajaAbiertoNoSeVende() {
+        when(turnoRepository.findByUsuarioUsuarioAndAbiertoTrue("vendedor")).thenReturn(Optional.empty());
+
+        ReglaNegocioException ex = assertThrows(ReglaNegocioException.class,
+                () -> servicio.registrar(boleta(null, 1), "vendedor"));
+
+        assertEquals("Abra su turno de caja antes de vender", ex.getMessage());
+        verify(kardexService, never()).registrarPorVenta(any(), any(), anyInt(), anyString());
+        verify(ventaRepository, never()).save(any(Venta.class));
     }
 
     @Test

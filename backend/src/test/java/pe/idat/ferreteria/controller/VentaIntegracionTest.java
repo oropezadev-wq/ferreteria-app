@@ -64,7 +64,10 @@ class VentaIntegracionTest {
     private long martillo;
     private long alicate;
 
-    /** Martillo con 10 unidades (precio S/ 15.00, costo S/ 10.00) y alicate sin stock. */
+    /**
+     * Turno de caja abierto con S/ 200.00, martillo con 10 unidades (precio S/ 15.00, costo S/ 10.00)
+     * y alicate sin stock.
+     */
     @BeforeEach
     void preparar() throws Exception {
         usuarioRepository.save(new Usuario("admin", "Administrador", "hash", Rol.ADMINISTRADOR));
@@ -77,6 +80,7 @@ class VentaIntegracionTest {
                         + ",\"tipoDocumento\":\"FACTURA\",\"numeroDocumento\":\"F001-000045\""
                         + ",\"fechaDocumento\":\"2026-11-20\",\"proveedor\":\"Distribuidora Ejemplo SAC\"}"))
                 .andExpect(status().isCreated());
+        caja("abrir", "200.00").andExpect(status().isCreated());
     }
 
     @AfterEach
@@ -169,7 +173,6 @@ class VentaIntegracionTest {
 
     @Test
     void elCierreDeCajaCuadraConLasVentasEnEfectivoSinLasAnuladas() throws Exception {
-        caja("abrir", "200.00").andExpect(status().isCreated());
         vender("BOLETA", "EFECTIVO", martillo, 2);
         vender("BOLETA", "TARJETA", martillo, 1);
         long anulada = idDe(vender("BOLETA", "EFECTIVO", martillo, 1).andReturn());
@@ -184,6 +187,17 @@ class VentaIntegracionTest {
                 .andExpect(jsonPath("$.diferencia").value(-5.00));
         mvc.perform(get("/api/caja/actual")).andExpect(status().isNoContent());
         caja("cerrar", "10.00").andExpect(status().isConflict());
+    }
+
+    @Test
+    void conLaCajaCerradaNoSeVendeNiCambiaElStock() throws Exception {
+        caja("cerrar", "200.00").andExpect(status().isOk());
+
+        vender("BOLETA", "EFECTIVO", martillo, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Abra su turno de caja antes de vender"));
+
+        mvc.perform(get("/api/productos/" + martillo)).andExpect(jsonPath("$.stock").value(10));
+        mvc.perform(get("/api/ventas")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test
