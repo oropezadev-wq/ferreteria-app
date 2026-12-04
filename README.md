@@ -156,11 +156,11 @@ cd backend
 mvnw test
 ```
 
-86 pruebas, con una base H2 en memoria:
+87 pruebas, con una base H2 en memoria:
 
 - **Unitarias** (sin Spring ni base de datos; las dependencias se simulan con Mockito):
   - `CreadorMovimientoTest`: 8 pruebas del Factory Method del kardex.
-  - `VentaServiceTest`: 17 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
+  - `VentaServiceTest`: 18 pruebas de ventas (IGV, numeración con bloqueo, reglas de boleta y factura,
     producto desactivado, venta sin caja abierta, anulación, cobro y devolución por la pasarela).
   - `PasarelaPruebasTest`: 5 pruebas de la pasarela en modo de pruebas (aprobación, rechazo, token
     mal formado, token de un solo uso, devolución).

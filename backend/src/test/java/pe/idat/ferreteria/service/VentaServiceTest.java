@@ -25,6 +25,7 @@ import pe.idat.ferreteria.dto.VentaRequest;
 import pe.idat.ferreteria.dto.VentaResponse;
 import pe.idat.ferreteria.exception.ReglaNegocioException;
 import pe.idat.ferreteria.model.Categoria;
+import pe.idat.ferreteria.model.Correlativo;
 import pe.idat.ferreteria.model.EstadoVenta;
 import pe.idat.ferreteria.model.MetodoPago;
 import pe.idat.ferreteria.model.Producto;
@@ -34,6 +35,7 @@ import pe.idat.ferreteria.model.TipoMovimiento;
 import pe.idat.ferreteria.model.TurnoCaja;
 import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.model.Venta;
+import pe.idat.ferreteria.repository.CorrelativoRepository;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
 import pe.idat.ferreteria.repository.VentaRepository;
 import pe.idat.ferreteria.service.pago.Cargo;
@@ -52,6 +54,7 @@ class VentaServiceTest {
     private VentaService servicio;
     private TurnoCajaRepository turnoRepository;
     private PasarelaPago pasarela;
+    private CorrelativoRepository correlativoRepository;
     private Producto martillo;
     private final Usuario vendedor = new Usuario("vendedor", "Vendedor de turno", "hash", Rol.VENDEDOR);
 
@@ -63,8 +66,10 @@ class VentaServiceTest {
         turnoRepository = mock(TurnoCajaRepository.class);
         UsuarioService usuarioService = mock(UsuarioService.class);
         pasarela = mock(PasarelaPago.class);
+        correlativoRepository = mock(CorrelativoRepository.class);
+        when(correlativoRepository.saveAndFlush(any(Correlativo.class))).thenAnswer(i -> i.getArgument(0));
         servicio = new VentaService(ventaRepository, turnoRepository, productoService, kardexService,
-                mock(ClienteService.class), usuarioService, pasarela);
+                mock(ClienteService.class), usuarioService, pasarela, correlativoRepository);
 
         martillo = new Producto("HM-001", "Martillo de uña 16 oz", new Categoria("Herramientas"),
                 new BigDecimal("18.50"), new BigDecimal("29.90"), 5);
@@ -113,6 +118,16 @@ class VentaServiceTest {
         VentaResponse venta = servicio.registrar(boleta(null, 1), "vendedor");
 
         assertEquals("B001-8", venta.comprobante());
+    }
+
+    @Test
+    void elNumeroSeTomaDelCorrelativoBloqueadoDeLaSerie() {
+        when(correlativoRepository.bloquear("B001")).thenReturn(Optional.of(new Correlativo("B001", 41)));
+
+        VentaResponse venta = servicio.registrar(boleta(null, 1), "vendedor");
+
+        assertEquals("B001-42", venta.comprobante());
+        verify(ventaRepository, never()).ultimoNumero(anyString());
     }
 
     @Test

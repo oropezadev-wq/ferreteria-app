@@ -26,6 +26,7 @@ import pe.idat.ferreteria.model.Rol;
 import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.repository.CategoriaRepository;
 import pe.idat.ferreteria.repository.ClienteRepository;
+import pe.idat.ferreteria.repository.CorrelativoRepository;
 import pe.idat.ferreteria.repository.MovimientoKardexRepository;
 import pe.idat.ferreteria.repository.ProductoRepository;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
@@ -60,6 +61,8 @@ class VentaIntegracionTest {
     private ProductoRepository productoRepository;
     @Autowired
     private CategoriaRepository categoriaRepository;
+    @Autowired
+    private CorrelativoRepository correlativoRepository;
 
     private long martillo;
     private long alicate;
@@ -86,6 +89,7 @@ class VentaIntegracionTest {
     @AfterEach
     void limpiar() {
         ventaRepository.deleteAll();
+        correlativoRepository.deleteAll();
         turnoRepository.deleteAll();
         movimientoRepository.deleteAll();
         clienteRepository.deleteAll();

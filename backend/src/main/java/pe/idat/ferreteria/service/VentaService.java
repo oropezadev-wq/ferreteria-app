@@ -12,6 +12,7 @@ import pe.idat.ferreteria.dto.VentaResponse;
 import pe.idat.ferreteria.exception.RecursoNoEncontradoException;
 import pe.idat.ferreteria.exception.ReglaNegocioException;
 import pe.idat.ferreteria.model.Cliente;
+import pe.idat.ferreteria.model.Correlativo;
 import pe.idat.ferreteria.model.DetalleVenta;
 import pe.idat.ferreteria.model.MetodoPago;
 import pe.idat.ferreteria.model.Producto;
@@ -20,6 +21,7 @@ import pe.idat.ferreteria.model.TipoMovimiento;
 import pe.idat.ferreteria.model.TurnoCaja;
 import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.model.Venta;
+import pe.idat.ferreteria.repository.CorrelativoRepository;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
 import pe.idat.ferreteria.repository.VentaRepository;
 import pe.idat.ferreteria.service.pago.Cargo;
@@ -42,10 +44,12 @@ public class VentaService {
     private final ClienteService clienteService;
     private final UsuarioService usuarioService;
     private final PasarelaPago pasarela;
+    private final CorrelativoRepository correlativoRepository;
 
     public VentaService(VentaRepository ventaRepository, TurnoCajaRepository turnoRepository,
                         ProductoService productoService, KardexService kardexService,
-                        ClienteService clienteService, UsuarioService usuarioService, PasarelaPago pasarela) {
+                        ClienteService clienteService, UsuarioService usuarioService, PasarelaPago pasarela,
+                        CorrelativoRepository correlativoRepository) {
         this.ventaRepository = ventaRepository;
         this.turnoRepository = turnoRepository;
         this.productoService = productoService;
@@ -53,6 +57,7 @@ public class VentaService {
         this.clienteService = clienteService;
         this.usuarioService = usuarioService;
         this.pasarela = pasarela;
+        this.correlativoRepository = correlativoRepository;
     }
 
     @Transactional
@@ -69,7 +74,7 @@ public class VentaService {
 
         Cliente cliente = documento == null ? null : clienteService.buscarOCrear(documento, nombre);
         TipoComprobante tipo = request.tipoComprobante();
-        int numero = ventaRepository.ultimoNumero(tipo.serie()) + 1;
+        int numero = siguienteNumero(tipo.serie());
         Venta venta = new Venta(tipo, numero, cliente, vendedor, turno, request.metodoPago());
 
         for (VentaRequest.Linea linea : request.lineas()) {
@@ -102,6 +107,19 @@ public class VentaService {
         ventaRepository.flush();
         Cargo cargo = pasarela.cobrar(tokenPago, venta.getTotal(), "Ferretería " + venta.getComprobante());
         venta.registrarCobro(cargo.id(), cargo.codigoAutorizacion(), cargo.tarjeta());
+    }
+
+    /**
+     * Toma el número bajo bloqueo de la fila de la serie: las ventas simultáneas de la misma serie esperan
+     * su turno en lugar de chocar. El bloqueo dura hasta que la venta se confirma o se revierte; si se
+     * revierte, el número no avanza. La primera venta de una serie crea su fila a partir de las ventas que ya
+     * existen; si dos la crean a la vez, una falla y el reintento de VentaController la repite.
+     */
+    private int siguienteNumero(String serie) {
+        Correlativo correlativo = correlativoRepository.bloquear(serie)
+                .orElseGet(() -> correlativoRepository.saveAndFlush(
+                        new Correlativo(serie, ventaRepository.ultimoNumero(serie))));
+        return correlativo.siguiente();
     }
 
     /** El token solo tiene sentido con la pasarela: en efectivo, POS o Yape no se envía. */
