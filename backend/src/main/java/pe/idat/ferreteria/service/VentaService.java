@@ -13,6 +13,7 @@ import pe.idat.ferreteria.exception.RecursoNoEncontradoException;
 import pe.idat.ferreteria.exception.ReglaNegocioException;
 import pe.idat.ferreteria.model.Cliente;
 import pe.idat.ferreteria.model.DetalleVenta;
+import pe.idat.ferreteria.model.MetodoPago;
 import pe.idat.ferreteria.model.Producto;
 import pe.idat.ferreteria.model.TipoComprobante;
 import pe.idat.ferreteria.model.TipoMovimiento;
@@ -21,6 +22,8 @@ import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.model.Venta;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
 import pe.idat.ferreteria.repository.VentaRepository;
+import pe.idat.ferreteria.service.pago.Cargo;
+import pe.idat.ferreteria.service.pago.PasarelaPago;
 
 /**
  * Registra ventas con su boleta o factura y las anula. La venta, sus líneas y las salidas
@@ -38,16 +41,18 @@ public class VentaService {
     private final KardexService kardexService;
     private final ClienteService clienteService;
     private final UsuarioService usuarioService;
+    private final PasarelaPago pasarela;
 
     public VentaService(VentaRepository ventaRepository, TurnoCajaRepository turnoRepository,
                         ProductoService productoService, KardexService kardexService,
-                        ClienteService clienteService, UsuarioService usuarioService) {
+                        ClienteService clienteService, UsuarioService usuarioService, PasarelaPago pasarela) {
         this.ventaRepository = ventaRepository;
         this.turnoRepository = turnoRepository;
         this.productoService = productoService;
         this.kardexService = kardexService;
         this.clienteService = clienteService;
         this.usuarioService = usuarioService;
+        this.pasarela = pasarela;
     }
 
     @Transactional
@@ -59,6 +64,8 @@ public class VentaService {
         String documento = limpiar(request.clienteDocumento());
         String nombre = limpiar(request.clienteNombre());
         validarCliente(request.tipoComprobante(), documento, nombre);
+        String tokenPago = limpiar(request.tokenPago());
+        validarPago(request.metodoPago(), tokenPago);
 
         Cliente cliente = documento == null ? null : clienteService.buscarOCrear(documento, nombre);
         TipoComprobante tipo = request.tipoComprobante();
@@ -78,7 +85,33 @@ public class VentaService {
                 && venta.getTotal().compareTo(TOPE_BOLETA_SIN_DNI) > 0) {
             throw new ReglaNegocioException("Para una boleta de más de S/ 700 se debe ingresar el DNI del cliente");
         }
-        return VentaResponse.de(ventaRepository.save(venta));
+        Venta guardada = ventaRepository.save(venta);
+        if (request.metodoPago() == MetodoPago.PASARELA) {
+            cobrar(guardada, tokenPago);
+        }
+        return VentaResponse.de(guardada);
+    }
+
+    /**
+     * Se cobra al final, cuando la venta ya pasó todas las reglas y está escrita en la base: el flush
+     * hace aparecer aquí cualquier choque (número repetido, stock modificado por otra venta) antes de
+     * tocar la tarjeta. Si la pasarela rechaza el cobro, la excepción revierte la transacción completa:
+     * no queda venta ni stock descontado. Si lo aprueba, solo falta guardar los datos del cobro.
+     */
+    private void cobrar(Venta venta, String tokenPago) {
+        ventaRepository.flush();
+        Cargo cargo = pasarela.cobrar(tokenPago, venta.getTotal(), "Ferretería " + venta.getComprobante());
+        venta.registrarCobro(cargo.id(), cargo.codigoAutorizacion(), cargo.tarjeta());
+    }
+
+    /** El token solo tiene sentido con la pasarela: en efectivo, POS o Yape no se envía. */
+    static void validarPago(MetodoPago metodo, String tokenPago) {
+        if (metodo == MetodoPago.PASARELA && tokenPago == null) {
+            throw new ReglaNegocioException("Para cobrar con la pasarela ingrese los datos de la tarjeta");
+        }
+        if (metodo != MetodoPago.PASARELA && tokenPago != null) {
+            throw new ReglaNegocioException("El token de pago solo se usa con la pasarela");
+        }
     }
 
     /** Reglas del comprobante: factura con RUC y razón social; boleta con DNI opcional. */
@@ -108,6 +141,10 @@ public class VentaService {
                     "Anulación de " + venta.getComprobante());
         }
         venta.anular(motivo.trim());
+        // Si la devolución falla, la anulación se revierte: no puede quedar anulada una venta cobrada.
+        if (venta.getPagoIdCargo() != null) {
+            pasarela.devolver(venta.getPagoIdCargo(), venta.getTotal());
+        }
         return VentaResponse.de(venta);
     }
 

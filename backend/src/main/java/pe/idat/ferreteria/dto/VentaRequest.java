@@ -25,7 +25,17 @@ public record VentaRequest(
         String clienteNombre,
 
         @NotEmpty(message = "Agregue al menos un producto")
-        List<@Valid Linea> lineas) {
+        List<@Valid Linea> lineas,
+
+        /** Solo con metodoPago PASARELA: token que generó el formulario de pago; nunca la tarjeta. */
+        @Size(max = 100, message = "El token de pago admite hasta 100 caracteres")
+        String tokenPago) {
+
+    /** Venta sin pasarela (efectivo, tarjeta en POS o Yape). */
+    public VentaRequest(TipoComprobante tipoComprobante, MetodoPago metodoPago, String clienteDocumento,
+                        String clienteNombre, List<Linea> lineas) {
+        this(tipoComprobante, metodoPago, clienteDocumento, clienteNombre, lineas, null);
+    }
 
     public record Linea(
             @NotNull(message = "Falta el producto")

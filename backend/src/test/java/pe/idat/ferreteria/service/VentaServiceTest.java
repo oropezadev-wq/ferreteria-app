@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import pe.idat.ferreteria.dto.VentaRequest;
 import pe.idat.ferreteria.dto.VentaResponse;
@@ -34,6 +36,9 @@ import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.model.Venta;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
 import pe.idat.ferreteria.repository.VentaRepository;
+import pe.idat.ferreteria.service.pago.Cargo;
+import pe.idat.ferreteria.service.pago.PagoRechazadoException;
+import pe.idat.ferreteria.service.pago.PasarelaPago;
 
 /**
  * Pruebas unitarias de la lógica de ventas. Las dependencias (repositorios y otros servicios)
@@ -46,6 +51,7 @@ class VentaServiceTest {
     private ProductoService productoService;
     private VentaService servicio;
     private TurnoCajaRepository turnoRepository;
+    private PasarelaPago pasarela;
     private Producto martillo;
     private final Usuario vendedor = new Usuario("vendedor", "Vendedor de turno", "hash", Rol.VENDEDOR);
 
@@ -56,8 +62,9 @@ class VentaServiceTest {
         productoService = mock(ProductoService.class);
         turnoRepository = mock(TurnoCajaRepository.class);
         UsuarioService usuarioService = mock(UsuarioService.class);
+        pasarela = mock(PasarelaPago.class);
         servicio = new VentaService(ventaRepository, turnoRepository, productoService, kardexService,
-                mock(ClienteService.class), usuarioService);
+                mock(ClienteService.class), usuarioService, pasarela);
 
         martillo = new Producto("HM-001", "Martillo de uña 16 oz", new Categoria("Herramientas"),
                 new BigDecimal("18.50"), new BigDecimal("29.90"), 5);
@@ -176,6 +183,64 @@ class VentaServiceTest {
         VentaResponse venta = servicio.registrar(boleta(null, 1), "vendedor");
 
         assertNull(venta.clienteDocumento());
+    }
+
+    @Test
+    void conPasarelaSeCobraElTotalDespuesDeEscribirLaVentaYSeGuardaElCobro() {
+        when(pasarela.cobrar("tkn_test_VISA_1111_abcdefgh", new BigDecimal("59.80"), "Ferretería B001-1"))
+                .thenReturn(new Cargo("chr_test_1", "123456", "VISA ****1111"));
+
+        VentaResponse venta = servicio.registrar(conPasarela("tkn_test_VISA_1111_abcdefgh"), "vendedor");
+
+        assertEquals("VISA ****1111", venta.pagoTarjeta());
+        assertEquals("123456", venta.pagoAutorizacion());
+        InOrder orden = inOrder(ventaRepository, pasarela);
+        orden.verify(ventaRepository).save(any(Venta.class));
+        orden.verify(ventaRepository).flush();
+        orden.verify(pasarela).cobrar(anyString(), any(BigDecimal.class), anyString());
+    }
+
+    @Test
+    void siLaPasarelaRechazaElCobroLaVentaFallaConSuMensaje() {
+        when(pasarela.cobrar(anyString(), any(BigDecimal.class), anyString()))
+                .thenThrow(new PagoRechazadoException("Pago rechazado: la tarjeta no tiene fondos suficientes"));
+
+        PagoRechazadoException ex = assertThrows(PagoRechazadoException.class,
+                () -> servicio.registrar(conPasarela("tkn_test_VISA_0002_abcdefgh"), "vendedor"));
+
+        assertEquals("Pago rechazado: la tarjeta no tiene fondos suficientes", ex.getMessage());
+    }
+
+    @Test
+    void conPasarelaSinTokenNoSeVendeNiSeCobra() {
+        assertThrows(ReglaNegocioException.class, () -> servicio.registrar(conPasarela(" "), "vendedor"));
+
+        verify(ventaRepository, never()).save(any(Venta.class));
+        verify(pasarela, never()).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void enEfectivoNoSeUsaLaPasarela() {
+        servicio.registrar(boleta(null, 1), "vendedor");
+
+        verify(pasarela, never()).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void anularUnaVentaCobradaPorLaPasarelaDevuelveElCobro() {
+        Venta venta = new Venta(TipoComprobante.BOLETA, 1, null, vendedor, null, MetodoPago.PASARELA);
+        venta.agregar(martillo, 2);
+        venta.registrarCobro("chr_test_1", "123456", "VISA ****1111");
+        when(ventaRepository.findById(5L)).thenReturn(Optional.of(venta));
+
+        servicio.anular(5L, "Cliente devolvió el producto");
+
+        verify(pasarela).devolver("chr_test_1", new BigDecimal("59.80"));
+    }
+
+    private static VentaRequest conPasarela(String token) {
+        return new VentaRequest(TipoComprobante.BOLETA, MetodoPago.PASARELA, null, null,
+                List.of(new VentaRequest.Linea(1L, 2)), token);
     }
 
     private static VentaRequest boleta(String dni, int cantidad) {

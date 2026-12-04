@@ -156,12 +156,14 @@ cd backend
 mvnw test
 ```
 
-73 pruebas, con una base H2 en memoria:
+86 pruebas, con una base H2 en memoria:
 
 - **Unitarias** (sin Spring ni base de datos; las dependencias se simulan con Mockito):
   - `CreadorMovimientoTest`: 8 pruebas del Factory Method del kardex.
-  - `VentaServiceTest`: 12 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
-    producto desactivado, venta sin caja abierta, anulación).
+  - `VentaServiceTest`: 17 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
+    producto desactivado, venta sin caja abierta, anulación, cobro y devolución por la pasarela).
+  - `PasarelaPruebasTest`: 5 pruebas de la pasarela en modo de pruebas (aprobación, rechazo, token
+    mal formado, token de un solo uso, devolución).
   - `UsuarioServiceTest`: 6 pruebas de inicio de sesión y registro de usuarios (BCrypt).
   - `ProductoServiceTest` (4), `ClienteServiceTest` (4), `CajaServiceTest` (3),
     `ReporteServiceTest` (2) y `CatalogoServiceTest` (1).
@@ -169,11 +171,29 @@ mvnw test
     correlativo o mismo producto).
 - **Integración** (controlador, servicio y repositorio juntos):
   - `ApiIntegracionTest`: 12 pruebas de productos, categorías, kardex y panel.
-  - `VentaIntegracionTest`: 8 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
+  - `VentaIntegracionTest`: 11 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
     ejemplo, que una venta anulada devuelve el stock y deja de sumar en el reporte y en la caja, y que
-    una venta rechazada no deja stock descontado.
+    una venta rechazada no deja stock descontado, y que un pago rechazado por la pasarela no deja venta.
   - `SeguridadIntegracionTest`: 9 pruebas con tokens reales (sin token, token alterado, permisos por
     rol, contraseña débil, catálogo público).
+
+### Pasarela de pago
+
+El método de pago «Tarjeta (pasarela en línea)» cobra la venta por una pasarela. Esta versión usa una
+pasarela en modo de pruebas (`PasarelaPruebas`): no mueve dinero ni se conecta a internet. El formulario
+de la vista convierte la tarjeta en un token en el navegador (el número y el CVV nunca llegan a la API) y
+la API cobra con ese token después de validar la venta; si el cobro se rechaza, no queda venta ni stock
+descontado, y al anular la venta se devuelve el cobro. Tarjetas de prueba (cualquier fecha futura y CVV):
+
+| Tarjeta | Resultado |
+|---|---|
+| 4111 1111 1111 1111 | Visa aprobada |
+| 5555 5555 5555 4444 | Mastercard aprobada |
+| 4000 0000 0000 0002 | Rechazada: fondos insuficientes |
+| 4000 0000 0000 0069 | Rechazada por el banco emisor |
+
+Para un proveedor real (Culqi, Izipay, Mercado Pago) se escribe otra implementación de `PasarelaPago` y
+se reemplaza el formulario de pruebas por el del proveedor; el resto del sistema no cambia.
 
 ### Prueba de carga
 

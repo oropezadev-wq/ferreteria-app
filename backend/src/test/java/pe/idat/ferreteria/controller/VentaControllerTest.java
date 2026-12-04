@@ -35,7 +35,7 @@ class VentaControllerTest {
     private final VentaRequest request = new VentaRequest(TipoComprobante.BOLETA, MetodoPago.EFECTIVO, null, null,
             List.of(new VentaRequest.Linea(1L, 1)));
     private final VentaResponse respuesta = new VentaResponse(1L, "B001-1", TipoComprobante.BOLETA, null, null, null,
-            "Vendedor", MetodoPago.EFECTIVO, null, null, null, null, "PENDIENTE", null, List.of());
+            "Vendedor", MetodoPago.EFECTIVO, null, null, null, null, "PENDIENTE", null, List.of(), null, null);
 
     @BeforeEach
     void preparar() {
