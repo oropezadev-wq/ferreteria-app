@@ -53,12 +53,14 @@ public class VentaService {
     @Transactional
     public VentaResponse registrar(VentaRequest request, String usuarioActual) {
         Usuario vendedor = usuarioService.buscarActivo(usuarioActual);
+        // Toda venta pertenece a un turno: sin él quedaría fuera del arqueo de caja (CU08 y CU11).
+        TurnoCaja turno = turnoRepository.findByUsuarioUsuarioAndAbiertoTrue(usuarioActual)
+                .orElseThrow(() -> new ReglaNegocioException("Abra su turno de caja antes de vender"));
         String documento = limpiar(request.clienteDocumento());
         String nombre = limpiar(request.clienteNombre());
         validarCliente(request.tipoComprobante(), documento, nombre);
 
         Cliente cliente = documento == null ? null : clienteService.buscarOCrear(documento, nombre);
-        TurnoCaja turno = turnoRepository.findByUsuarioUsuarioAndAbiertoTrue(usuarioActual).orElse(null);
         TipoComprobante tipo = request.tipoComprobante();
         int numero = ventaRepository.ultimoNumero(tipo.serie()) + 1;
         Venta venta = new Venta(tipo, numero, cliente, vendedor, turno, request.metodoPago());
