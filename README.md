@@ -156,7 +156,7 @@ cd backend
 mvnw test
 ```
 
-69 pruebas, con una base H2 en memoria:
+73 pruebas, con una base H2 en memoria:
 
 - **Unitarias** (sin Spring ni base de datos; las dependencias se simulan con Mockito):
   - `CreadorMovimientoTest`: 8 pruebas del Factory Method del kardex.
@@ -165,6 +165,8 @@ mvnw test
   - `UsuarioServiceTest`: 6 pruebas de inicio de sesión y registro de usuarios (BCrypt).
   - `ProductoServiceTest` (4), `ClienteServiceTest` (4), `CajaServiceTest` (3),
     `ReporteServiceTest` (2) y `CatalogoServiceTest` (1).
+  - `VentaControllerTest`: 4 pruebas del reintento cuando dos ventas chocan (mismo número
+    correlativo o mismo producto).
 - **Integración** (controlador, servicio y repositorio juntos):
   - `ApiIntegracionTest`: 12 pruebas de productos, categorías, kardex y panel.
   - `VentaIntegracionTest`: 8 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
@@ -172,6 +174,19 @@ mvnw test
     una venta rechazada no deja stock descontado.
   - `SeguridadIntegracionTest`: 9 pruebas con tokens reales (sin token, token alterado, permisos por
     rol, contraseña débil, catálogo público).
+
+### Prueba de carga
+
+Con el backend corriendo sobre PostgreSQL, desde la raíz del repositorio (solo necesita Node.js 20 o superior):
+
+```
+node scripts/prueba-carga/prueba-carga.mjs
+```
+
+Carga 5000 productos de prueba, crea 20 vendedores con su caja abierta y mide la búsqueda y el registro
+de ventas con los 20 a la vez (RNF1 y RNF7), y que la última unidad de un producto no se venda dos veces
+(RNF4). Deja los resultados en `scripts/prueba-carga/resultados-prueba-carga.md`. Úsese en una base de
+pruebas: deja datos de prueba.
 
 ## Licencia
 

@@ -2,6 +2,7 @@ package pe.idat.ferreteria.exception;
 
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -39,6 +40,13 @@ public class ManejadorErrores {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse concurrencia() {
         return new ErrorResponse("Otro usuario modificó estos datos al mismo tiempo. Vuelva a intentarlo.");
+    }
+
+    /** Por ejemplo, dos ventas que toman el mismo número correlativo: la base rechaza la segunda. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse datosDuplicados() {
+        return new ErrorResponse("Otro usuario registró datos al mismo tiempo. Vuelva a intentarlo.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

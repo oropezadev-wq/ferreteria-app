@@ -3,8 +3,10 @@ package pe.idat.ferreteria.controller;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -32,12 +34,27 @@ public class VentaController {
         this.ventaService = ventaService;
     }
 
-    /** El vendedor sale del token, no del cuerpo de la petición. */
+    /**
+     * El vendedor sale del token, no del cuerpo de la petición.
+     * Si dos vendedores registran a la vez, pueden tomar el mismo número correlativo (la base lo rechaza por
+     * la restricción única de serie y número) o descontar el mismo producto (lo rechaza el control de versión).
+     * Como cada intento es una transacción completa que se revierte, se puede repetir sin riesgo.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VentaResponse registrar(@Valid @RequestBody VentaRequest request, Authentication auth) {
-        return ventaService.registrar(request, auth.getName());
+        for (int intento = 1; ; intento++) {
+            try {
+                return ventaService.registrar(request, auth.getName());
+            } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException ex) {
+                if (intento == INTENTOS_POR_CONCURRENCIA) {
+                    throw ex;
+                }
+            }
+        }
     }
+
+    static final int INTENTOS_POR_CONCURRENCIA = 3;
 
     /** Sin fechas, devuelve las ventas de hoy. */
     @GetMapping
