@@ -145,18 +145,18 @@ cd backend
 mvnw test
 ```
 
-67 pruebas, con una base H2 en memoria:
+69 pruebas, con una base H2 en memoria:
 
 - **Unitarias** (sin Spring ni base de datos; las dependencias se simulan con Mockito):
   - `CreadorMovimientoTest`: 8 pruebas del Factory Method del kardex.
-  - `VentaServiceTest`: 11 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
-    producto desactivado, anulación).
+  - `VentaServiceTest`: 12 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
+    producto desactivado, venta sin caja abierta, anulación).
   - `UsuarioServiceTest`: 6 pruebas de inicio de sesión y registro de usuarios (BCrypt).
   - `ProductoServiceTest` (4), `ClienteServiceTest` (4), `CajaServiceTest` (3),
     `ReporteServiceTest` (2) y `CatalogoServiceTest` (1).
 - **Integración** (controlador, servicio y repositorio juntos):
   - `ApiIntegracionTest`: 12 pruebas de productos, categorías, kardex y panel.
-  - `VentaIntegracionTest`: 7 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
+  - `VentaIntegracionTest`: 8 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
     ejemplo, que una venta anulada devuelve el stock y deja de sumar en el reporte y en la caja, y que
     una venta rechazada no deja stock descontado.
   - `SeguridadIntegracionTest`: 9 pruebas con tokens reales (sin token, token alterado, permisos por
