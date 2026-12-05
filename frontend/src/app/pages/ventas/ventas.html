@@ -19,8 +19,12 @@
         }
       </div>
       <div class="text-end">
-        <div class="small">Op. gravada {{ v.gravada | currency: 'PEN' : 'S/ ' }}</div>
-        <div class="small">IGV {{ v.igv | currency: 'PEN' : 'S/ ' }}</div>
+        @if (v.tipoComprobante === 'FACTURA') {
+          <div class="small">Op. gravada {{ v.gravada | currency: 'PEN' : 'S/ ' }}</div>
+          <div class="small">IGV {{ v.igv | currency: 'PEN' : 'S/ ' }}</div>
+        } @else {
+          <div class="small">Precios con IGV incluido</div>
+        }
         <div class="fs-5 fw-bold">Total {{ v.total | currency: 'PEN' : 'S/ ' }}</div>
         <span class="badge text-bg-warning">Envío a SUNAT: {{ v.estadoSunat === 'PENDIENTE' ? 'pendiente' : v.estadoSunat }}</span>
       </div>
@@ -115,8 +119,13 @@
           }
         }
       </div>
-      <div class="d-flex justify-content-between"><span>Op. gravada</span><span>{{ gravada() | currency: 'PEN' : 'S/ ' }}</span></div>
-      <div class="d-flex justify-content-between"><span>IGV (18 %)</span><span>{{ igv() | currency: 'PEN' : 'S/ ' }}</span></div>
+      <!-- La boleta no separa el IGV (va incluido en el precio); solo la factura lo desglosa. -->
+      @if (tipoComprobante === 'FACTURA') {
+        <div class="d-flex justify-content-between"><span>Op. gravada</span><span>{{ gravada() | currency: 'PEN' : 'S/ ' }}</span></div>
+        <div class="d-flex justify-content-between"><span>IGV (18 %)</span><span>{{ igv() | currency: 'PEN' : 'S/ ' }}</span></div>
+      } @else {
+        <div class="small text-muted">Precios con IGV incluido</div>
+      }
       <hr>
       <div class="d-flex justify-content-between fs-4 fw-bold mb-3"><span>Total</span><span>{{ total() | currency: 'PEN' : 'S/ ' }}</span></div>
       <label class="form-label" for="metodo">Método de pago</label>
