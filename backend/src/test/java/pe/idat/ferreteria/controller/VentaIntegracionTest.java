@@ -26,6 +26,7 @@ import pe.idat.ferreteria.model.Rol;
 import pe.idat.ferreteria.model.Usuario;
 import pe.idat.ferreteria.repository.CategoriaRepository;
 import pe.idat.ferreteria.repository.ClienteRepository;
+import pe.idat.ferreteria.repository.CorrelativoRepository;
 import pe.idat.ferreteria.repository.MovimientoKardexRepository;
 import pe.idat.ferreteria.repository.ProductoRepository;
 import pe.idat.ferreteria.repository.TurnoCajaRepository;
@@ -60,6 +61,8 @@ class VentaIntegracionTest {
     private ProductoRepository productoRepository;
     @Autowired
     private CategoriaRepository categoriaRepository;
+    @Autowired
+    private CorrelativoRepository correlativoRepository;
 
     private long martillo;
     private long alicate;
@@ -86,6 +89,7 @@ class VentaIntegracionTest {
     @AfterEach
     void limpiar() {
         ventaRepository.deleteAll();
+        correlativoRepository.deleteAll();
         turnoRepository.deleteAll();
         movimientoRepository.deleteAll();
         clienteRepository.deleteAll();
@@ -201,6 +205,40 @@ class VentaIntegracionTest {
     }
 
     @Test
+    void elCobroPorLaPasarelaQuedaEnLaVentaYSumaComoTarjetaEnLaCaja() throws Exception {
+        venderConPasarela(martillo, 2, "tkn_test_VISA_1111_int0001aa").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.metodoPago").value("PASARELA"))
+                .andExpect(jsonPath("$.pagoTarjeta").value("VISA ****1111"))
+                .andExpect(jsonPath("$.pagoAutorizacion").isNotEmpty());
+
+        mvc.perform(get("/api/productos/" + martillo)).andExpect(jsonPath("$.stock").value(8));
+        mvc.perform(get("/api/caja/actual"))
+                .andExpect(jsonPath("$.ventasEfectivo").value(0))
+                .andExpect(jsonPath("$.ventasTarjeta").value(30.00))
+                .andExpect(jsonPath("$.montoEsperado").value(200.00));
+    }
+
+    @Test
+    void siLaPasarelaRechazaElCobroNoQuedaVentaNiStockDescontado() throws Exception {
+        venderConPasarela(martillo, 2, "tkn_test_VISA_0002_int0002aa").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Pago rechazado: la tarjeta no tiene fondos suficientes"));
+
+        mvc.perform(get("/api/productos/" + martillo)).andExpect(jsonPath("$.stock").value(10));
+        mvc.perform(get("/api/ventas")).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get("/api/movimientos").param("productoId", String.valueOf(martillo)))
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void laVentaCobradaPorLaPasarelaSeAnulaConDevolucion() throws Exception {
+        long venta = idDe(venderConPasarela(martillo, 1, "tkn_test_VISA_1111_int0003aa").andReturn());
+
+        anular(venta).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("ANULADA"));
+
+        mvc.perform(get("/api/productos/" + martillo)).andExpect(jsonPath("$.stock").value(10));
+    }
+
+    @Test
     void laDevolucionNoSePuedeRegistrarAMano() throws Exception {
         mvc.perform(post("/api/movimientos").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productoId\":" + martillo + ",\"tipo\":\"DEVOLUCION\",\"cantidad\":5,"
@@ -212,6 +250,12 @@ class VentaIntegracionTest {
         return mvc.perform(post("/api/ventas").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"tipoComprobante\":\"" + comprobante + "\",\"metodoPago\":\"" + pago + "\",\"lineas\":["
                         + "{\"productoId\":" + producto + ",\"cantidad\":" + cantidad + "}]}"));
+    }
+
+    private ResultActions venderConPasarela(long producto, int cantidad, String token) throws Exception {
+        return mvc.perform(post("/api/ventas").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"tipoComprobante\":\"BOLETA\",\"metodoPago\":\"PASARELA\",\"tokenPago\":\"" + token
+                        + "\",\"lineas\":[{\"productoId\":" + producto + ",\"cantidad\":" + cantidad + "}]}"));
     }
 
     private ResultActions anular(long venta) throws Exception {

@@ -74,7 +74,7 @@
             <td>{{ v.fecha | date: 'dd/MM HH:mm' }}</td>
             <td>{{ v.comprobante }}</td>
             <td>{{ v.clienteNombre ?? 'Cliente varios' }}</td>
-            <td>{{ v.metodoPago }}</td>
+            <td>{{ nombreMetodo[v.metodoPago] }}</td>
             <td class="text-end">{{ v.total | currency: 'PEN' : 'S/ ' }}</td>
             <td>
               @if (v.estado === 'ANULADA') {

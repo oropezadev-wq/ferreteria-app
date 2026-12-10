@@ -26,7 +26,9 @@ public record VentaResponse(
         EstadoVenta estado,
         String estadoSunat,
         String motivoAnulacion,
-        List<Detalle> detalles) {
+        List<Detalle> detalles,
+        String pagoTarjeta,
+        String pagoAutorizacion) {
 
     public record Detalle(String codigo, String descripcion, int cantidad, BigDecimal precioUnitario,
                           BigDecimal subtotal) {
@@ -43,6 +45,6 @@ public record VentaResponse(
                 c == null ? null : c.getNumeroDocumento(), c == null ? null : c.getNombre(),
                 v.getVendedor().getNombre(), v.getMetodoPago(), v.getGravada(), v.getIgv(), v.getTotal(),
                 v.getEstado(), v.getEstadoSunat(), v.getMotivoAnulacion(),
-                v.getDetalles().stream().map(Detalle::de).toList());
+                v.getDetalles().stream().map(Detalle::de).toList(), v.getPagoTarjeta(), v.getPagoAutorizacion());
     }
 }
