@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { ReporteVentas, Venta } from '../../models/modelos';
+import { NOMBRE_METODO_PAGO, ReporteVentas, Venta } from '../../models/modelos';
 import { ApiService, fechaIso, mensajeDeError } from '../../services/api.service';
 
 /** RF7: ventas, utilidad y rotación del periodo, y lista de comprobantes con su anulación. */
@@ -12,6 +12,7 @@ import { ApiService, fechaIso, mensajeDeError } from '../../services/api.service
   templateUrl: './reportes.html',
 })
 export class Reportes implements OnInit {
+  protected readonly nombreMetodo = NOMBRE_METODO_PAGO;
   private readonly api = inject(ApiService);
 
   protected desde = fechaIso(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));

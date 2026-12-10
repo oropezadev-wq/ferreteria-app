@@ -26,6 +26,10 @@
           <div class="small">Precios con IGV incluido</div>
         }
         <div class="fs-5 fw-bold">Total {{ v.total | currency: 'PEN' : 'S/ ' }}</div>
+        <div class="small">Pago: {{ nombreMetodo[v.metodoPago] }}</div>
+        @if (v.pagoTarjeta) {
+          <div class="small">{{ v.pagoTarjeta }} · Autorización {{ v.pagoAutorizacion }}</div>
+        }
         <span class="badge text-bg-warning">Envío a SUNAT: {{ v.estadoSunat === 'PENDIENTE' ? 'pendiente' : v.estadoSunat }}</span>
       </div>
     </div>
@@ -131,11 +135,46 @@
       <label class="form-label" for="metodo">Método de pago</label>
       <select id="metodo" class="form-select mb-3" [(ngModel)]="metodoPago">
         <option value="EFECTIVO">Efectivo</option>
-        <option value="TARJETA">Tarjeta</option>
+        <option value="TARJETA">Tarjeta (POS del banco)</option>
         <option value="YAPE">Yape / Plin</option>
+        <option value="PASARELA">Tarjeta (pasarela en línea)</option>
       </select>
+      @if (metodoPago === 'PASARELA') {
+        <fieldset class="border rounded p-2 mb-3">
+          <legend class="float-none w-auto px-1 fs-6 mb-0"><i class="bi bi-shield-lock"></i> Datos de la tarjeta</legend>
+          <label class="form-label small mb-1" for="numeroTarjeta">Número</label>
+          <input id="numeroTarjeta" class="form-control mb-2" inputmode="numeric" autocomplete="off" maxlength="19"
+                 placeholder="4111 1111 1111 1111" [(ngModel)]="tarjeta.numero">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small mb-1" for="vencimiento">Vence (MM/AA)</label>
+              <input id="vencimiento" class="form-control" autocomplete="off" maxlength="5" placeholder="12/28"
+                     [(ngModel)]="tarjeta.vencimiento">
+            </div>
+            <div class="col-6">
+              <label class="form-label small mb-1" for="cvv">CVV</label>
+              <input id="cvv" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="4"
+                     [(ngModel)]="tarjeta.cvv">
+            </div>
+          </div>
+          <label class="form-label small mb-1" for="titular">Titular</label>
+          <input id="titular" class="form-control mb-2" autocomplete="off" [(ngModel)]="tarjeta.titular">
+          <div class="form-text">
+            Modo de pruebas: no se cobra dinero real. La tarjeta se convierte en un token en este navegador y no se
+            envía al servidor.
+            <details class="mt-1">
+              <summary>Tarjetas de prueba</summary>
+              <ul class="mb-0 ps-3">
+                @for (t of tarjetasDePrueba; track t.numero) {
+                  <li>{{ t.numero }}: {{ t.resultado }}</li>
+                }
+              </ul>
+            </details>
+          </div>
+        </fieldset>
+      }
       <button class="btn btn-marca btn-lg w-100" [disabled]="lineas().length === 0 || enviando()" (click)="cobrar()">
-        <i class="bi bi-check2-circle"></i> Cobrar
+        <i class="bi bi-check2-circle"></i> {{ metodoPago === 'PASARELA' ? 'Cobrar con tarjeta' : 'Cobrar' }}
       </button>
     </div>
   </div>

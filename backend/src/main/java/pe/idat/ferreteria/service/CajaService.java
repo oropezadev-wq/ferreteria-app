@@ -63,7 +63,9 @@ public class CajaService {
         BigDecimal efectivo = sumar(ventas, MetodoPago.EFECTIVO);
         BigDecimal esperado = turno.isAbierto() ? turno.getMontoApertura().add(efectivo) : turno.getMontoEsperado();
         return new TurnoCajaResponse(turno.getId(), turno.isAbierto(), turno.getMontoApertura(), efectivo,
-                sumar(ventas, MetodoPago.TARJETA), sumar(ventas, MetodoPago.YAPE), esperado,
+                // Tarjeta = POS físico + pasarela: ninguno de los dos entra al cajón.
+                sumar(ventas, MetodoPago.TARJETA).add(sumar(ventas, MetodoPago.PASARELA)),
+                sumar(ventas, MetodoPago.YAPE), esperado,
                 turno.getMontoContado(), turno.getDiferencia(), turno.getObservacion(), turno.getFechaApertura(),
                 turno.getFechaCierre());
     }

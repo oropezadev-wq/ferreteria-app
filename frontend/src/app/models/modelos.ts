@@ -78,7 +78,14 @@ export interface Usuario {
 
 export type TipoComprobante = 'BOLETA' | 'FACTURA';
 
-export type MetodoPago = 'EFECTIVO' | 'TARJETA' | 'YAPE';
+export type MetodoPago = 'EFECTIVO' | 'TARJETA' | 'YAPE' | 'PASARELA';
+
+export const NOMBRE_METODO_PAGO: Record<MetodoPago, string> = {
+  EFECTIVO: 'Efectivo',
+  TARJETA: 'Tarjeta (POS)',
+  YAPE: 'Yape / Plin',
+  PASARELA: 'Tarjeta (pasarela)',
+};
 
 export interface VentaRequest {
   tipoComprobante: TipoComprobante;
@@ -86,6 +93,8 @@ export interface VentaRequest {
   clienteDocumento: string | null;
   clienteNombre: string | null;
   lineas: { productoId: number; cantidad: number }[];
+  /** Solo con PASARELA: token del formulario de pago. La tarjeta nunca se envía. */
+  tokenPago?: string | null;
 }
 
 export interface DetalleVenta {
@@ -112,6 +121,8 @@ export interface Venta {
   estadoSunat: string;
   motivoAnulacion: string | null;
   detalles: DetalleVenta[];
+  pagoTarjeta: string | null;
+  pagoAutorizacion: string | null;
 }
 
 export interface Cliente {
