@@ -14,6 +14,7 @@
       <h2 id="t-emitido" class="emitido-numero">{{ v.comprobante }}</h2>
       <p class="texto-sec mb-0">{{ v.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta de venta' }} electrónica por <b class="text-body">{{ v.total | currency: 'PEN' : 'S/ ' }}</b>.
         Envío a SUNAT: {{ v.estadoSunat === 'PENDIENTE' ? 'pendiente' : v.estadoSunat }}.</p>
+      <p class="texto-sec mb-0">Pago: {{ nombreMetodo[v.metodoPago] }}@if (v.pagoTarjeta) { · {{ v.pagoTarjeta }} · Autorización {{ v.pagoAutorizacion }}}</p>
       @if (vueltoUltimo(); as vu) {
         <p class="emitido-vuelto">Vuelto <span class="cifra">{{ vu.vuelto | currency: 'PEN' : 'S/ ' }}</span><small>recibió {{ vu.recibido | currency: 'PEN' : 'S/ ' }}</small></p>
       }
@@ -33,8 +34,12 @@
         <div class="fila"><span>{{ d.cantidad }} x {{ d.precioUnitario | currency: 'PEN' : '' }}</span><span>{{ d.subtotal | currency: 'PEN' : '' }}</span></div>
       }
       <hr>
-      <div class="fila"><span>OP. GRAVADA</span><span>{{ v.gravada | currency: 'PEN' : '' }}</span></div>
-      <div class="fila"><span>IGV 18%</span><span>{{ v.igv | currency: 'PEN' : '' }}</span></div>
+      @if (v.tipoComprobante === 'FACTURA') {
+        <div class="fila"><span>OP. GRAVADA</span><span>{{ v.gravada | currency: 'PEN' : '' }}</span></div>
+        <div class="fila"><span>IGV 18%</span><span>{{ v.igv | currency: 'PEN' : '' }}</span></div>
+      } @else {
+        <div class="centro">PRECIOS CON IGV INCLUIDO</div>
+      }
       <div class="fila total"><span>TOTAL S/</span><span>{{ v.total | currency: 'PEN' : '' }}</span></div>
       @if (vueltoUltimo(); as vu) {
         <div class="fila"><span>EFECTIVO</span><span>{{ vu.recibido | currency: 'PEN' : '' }}</span></div>
@@ -149,8 +154,13 @@
         </div>
       }
       <div class="totales-carrito">
-        <div><span class="sobretitulo">Op. gravada</span><span class="cifra">{{ gravada() | currency: 'PEN' : 'S/ ' }}</span></div>
-        <div><span class="sobretitulo">IGV 18 %</span><span class="cifra">{{ igv() | currency: 'PEN' : 'S/ ' }}</span></div>
+        <!-- La boleta no separa el IGV (va incluido en el precio); solo la factura lo desglosa. -->
+        @if (tipoComprobante === 'FACTURA') {
+          <div><span class="sobretitulo">Op. gravada</span><span class="cifra">{{ gravada() | currency: 'PEN' : 'S/ ' }}</span></div>
+          <div><span class="sobretitulo">IGV 18 %</span><span class="cifra">{{ igv() | currency: 'PEN' : 'S/ ' }}</span></div>
+        } @else {
+          <div><span class="sobretitulo">Precios con IGV incluido</span></div>
+        }
         <div class="total"><span class="sobretitulo">Total</span><span class="cifra">{{ total() | currency: 'PEN' : 'S/ ' }}</span></div>
       </div>
     </section>
@@ -189,7 +199,43 @@
         <label class="btn" for="pago-tarjeta"><i class="bi bi-credit-card"></i> Tarjeta</label>
         <input type="radio" class="btn-check" id="pago-yape" name="metodoPago" value="YAPE" [(ngModel)]="metodoPago">
         <label class="btn" for="pago-yape"><i class="bi bi-phone"></i> Yape</label>
+        <input type="radio" class="btn-check" id="pago-pasarela" name="metodoPago" value="PASARELA" [(ngModel)]="metodoPago">
+        <label class="btn" for="pago-pasarela"><i class="bi bi-shield-lock"></i> En línea</label>
       </div>
+      @if (metodoPago === 'PASARELA') {
+        <fieldset class="border rounded p-2 mb-3">
+          <legend class="float-none w-auto px-1 fs-6 mb-0"><i class="bi bi-shield-lock"></i> Datos de la tarjeta</legend>
+          <label class="form-label small mb-1" for="numeroTarjeta">Número</label>
+          <input id="numeroTarjeta" class="form-control mb-2" inputmode="numeric" autocomplete="off" maxlength="19"
+                 placeholder="4111 1111 1111 1111" [(ngModel)]="tarjeta.numero">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small mb-1" for="vencimiento">Vence (MM/AA)</label>
+              <input id="vencimiento" class="form-control" autocomplete="off" maxlength="5" placeholder="12/28"
+                     [(ngModel)]="tarjeta.vencimiento">
+            </div>
+            <div class="col-6">
+              <label class="form-label small mb-1" for="cvv">CVV</label>
+              <input id="cvv" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="4"
+                     [(ngModel)]="tarjeta.cvv">
+            </div>
+          </div>
+          <label class="form-label small mb-1" for="titular">Titular</label>
+          <input id="titular" class="form-control mb-2" autocomplete="off" [(ngModel)]="tarjeta.titular">
+          <div class="form-text">
+            Modo de pruebas: no se cobra dinero real. La tarjeta se convierte en un token en este navegador y no se
+            envía al servidor.
+            <details class="mt-1">
+              <summary>Tarjetas de prueba</summary>
+              <ul class="mb-0 ps-3">
+                @for (t of tarjetasDePrueba; track t.numero) {
+                  <li>{{ t.numero }}: {{ t.resultado }}</li>
+                }
+              </ul>
+            </details>
+          </div>
+        </fieldset>
+      }
 
       @if (metodoPago === 'EFECTIVO' && lineas().length > 0) {
         <div class="vuelto">
@@ -214,7 +260,7 @@
         @if (enviando()) {
           <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Registrando…
         } @else {
-          <i class="bi bi-check2-circle"></i> Cobrar <span class="cifra">{{ total() | currency: 'PEN' : 'S/ ' }}</span> <span class="tecla">F9</span>
+          <i class="bi bi-check2-circle"></i> {{ metodoPago === 'PASARELA' ? 'Cobrar con tarjeta' : 'Cobrar' }} <span class="cifra">{{ total() | currency: 'PEN' : 'S/ ' }}</span> <span class="tecla">F9</span>
         }
       </button>
     </section>
@@ -231,8 +277,12 @@
             <div class="fila"><span>{{ l.cantidad }} x {{ l.producto.precioVenta | currency: 'PEN' : '' }}</span><span>{{ l.producto.precioVenta * l.cantidad | currency: 'PEN' : '' }}</span></div>
           }
           <hr>
-          <div class="fila"><span>OP. GRAVADA</span><span>{{ gravada() | currency: 'PEN' : '' }}</span></div>
-          <div class="fila"><span>IGV 18%</span><span>{{ igv() | currency: 'PEN' : '' }}</span></div>
+          @if (tipoComprobante === 'FACTURA') {
+            <div class="fila"><span>OP. GRAVADA</span><span>{{ gravada() | currency: 'PEN' : '' }}</span></div>
+            <div class="fila"><span>IGV 18%</span><span>{{ igv() | currency: 'PEN' : '' }}</span></div>
+          } @else {
+            <div class="centro">PRECIOS CON IGV INCLUIDO</div>
+          }
           <div class="fila total"><span>TOTAL S/</span><span>{{ total() | currency: 'PEN' : '' }}</span></div>
           @if (metodoPago === 'EFECTIVO' && vuelto() !== null) {
             <div class="fila"><span>EFECTIVO</span><span>{{ recibido() | currency: 'PEN' : '' }}</span></div>

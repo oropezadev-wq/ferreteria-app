@@ -45,6 +45,17 @@ implementado: cada venta queda con el envío en estado *pendiente*.
 
 ## Cómo correrlo
 
+### Versión lista para usar (sin instalar nada)
+
+1. Descargar `Ferreteria-portable.zip` desde la sección **Releases** del repositorio y descomprimirlo.
+2. Doble clic en `iniciar.bat`. En unos segundos se abre el navegador en http://localhost:8081.
+
+Trae Java incluido y la vista de Angular ya compilada: la misma API de Spring Boot entrega la página,
+por eso todo funciona en un solo puerto. Si Docker Desktop está abierto usa PostgreSQL 16; si no, una
+base H2 en la carpeta `data`. Para armar el zip: `powershell -ExecutionPolicy Bypass -File scriptsrmar-version-portable.ps1`.
+
+### Para desarrollar (tres capas por separado)
+
 Requisitos: JDK 21, Node.js 20 o superior y PostgreSQL 16 (o Docker).
 
 1. **Base de datos.** Con Docker, desde la carpeta `backend`:
@@ -145,22 +156,57 @@ cd backend
 mvnw test
 ```
 
-67 pruebas, con una base H2 en memoria:
+87 pruebas, con una base H2 en memoria:
 
 - **Unitarias** (sin Spring ni base de datos; las dependencias se simulan con Mockito):
   - `CreadorMovimientoTest`: 8 pruebas del Factory Method del kardex.
-  - `VentaServiceTest`: 11 pruebas de ventas (IGV, numeración, reglas de boleta y factura,
-    producto desactivado, anulación).
+  - `VentaServiceTest`: 18 pruebas de ventas (IGV, numeración con bloqueo, reglas de boleta y factura,
+    producto desactivado, venta sin caja abierta, anulación, cobro y devolución por la pasarela).
+  - `PasarelaPruebasTest`: 5 pruebas de la pasarela en modo de pruebas (aprobación, rechazo, token
+    mal formado, token de un solo uso, devolución).
   - `UsuarioServiceTest`: 6 pruebas de inicio de sesión y registro de usuarios (BCrypt).
   - `ProductoServiceTest` (4), `ClienteServiceTest` (4), `CajaServiceTest` (3),
     `ReporteServiceTest` (2) y `CatalogoServiceTest` (1).
+  - `VentaControllerTest`: 4 pruebas del reintento cuando dos ventas chocan (mismo número
+    correlativo o mismo producto).
 - **Integración** (controlador, servicio y repositorio juntos):
   - `ApiIntegracionTest`: 12 pruebas de productos, categorías, kardex y panel.
-  - `VentaIntegracionTest`: 7 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
+  - `VentaIntegracionTest`: 11 pruebas que cruzan ventas, kardex, clientes, reportes y caja; por
     ejemplo, que una venta anulada devuelve el stock y deja de sumar en el reporte y en la caja, y que
-    una venta rechazada no deja stock descontado.
+    una venta rechazada no deja stock descontado, y que un pago rechazado por la pasarela no deja venta.
   - `SeguridadIntegracionTest`: 9 pruebas con tokens reales (sin token, token alterado, permisos por
     rol, contraseña débil, catálogo público).
+
+### Pasarela de pago
+
+El método de pago «Tarjeta (pasarela en línea)» cobra la venta por una pasarela. Esta versión usa una
+pasarela en modo de pruebas (`PasarelaPruebas`): no mueve dinero ni se conecta a internet. El formulario
+de la vista convierte la tarjeta en un token en el navegador (el número y el CVV nunca llegan a la API) y
+la API cobra con ese token después de validar la venta; si el cobro se rechaza, no queda venta ni stock
+descontado, y al anular la venta se devuelve el cobro. Tarjetas de prueba (cualquier fecha futura y CVV):
+
+| Tarjeta | Resultado |
+|---|---|
+| 4111 1111 1111 1111 | Visa aprobada |
+| 5555 5555 5555 4444 | Mastercard aprobada |
+| 4000 0000 0000 0002 | Rechazada: fondos insuficientes |
+| 4000 0000 0000 0069 | Rechazada por el banco emisor |
+
+Para un proveedor real (Culqi, Izipay, Mercado Pago) se escribe otra implementación de `PasarelaPago` y
+se reemplaza el formulario de pruebas por el del proveedor; el resto del sistema no cambia.
+
+### Prueba de carga
+
+Con el backend corriendo sobre PostgreSQL, desde la raíz del repositorio (solo necesita Node.js 20 o superior):
+
+```
+node scripts/prueba-carga/prueba-carga.mjs
+```
+
+Carga 5000 productos de prueba, crea 20 vendedores con su caja abierta y mide la búsqueda y el registro
+de ventas con los 20 a la vez (RNF1 y RNF7), y que la última unidad de un producto no se venda dos veces
+(RNF4). Deja los resultados en `scripts/prueba-carga/resultados-prueba-carga.md`. Úsese en una base de
+pruebas: deja datos de prueba.
 
 ## Licencia
 

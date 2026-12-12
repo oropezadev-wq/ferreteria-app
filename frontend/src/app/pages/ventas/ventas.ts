@@ -3,10 +3,16 @@ import { Component, ElementRef, HostListener, OnInit, computed, inject, signal, 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
-import { MetodoPago, Producto, TipoComprobante, Venta } from '../../models/modelos';
+import { MetodoPago, NOMBRE_METODO_PAGO, Producto, TipoComprobante, Venta } from '../../models/modelos';
 import { ApiService, mensajeDeError } from '../../services/api.service';
 import { estiloCategoria, iconoProducto } from '../../services/categorias';
 import { nivelStock } from '../../services/niveles';
+import {
+  DatosTarjeta,
+  PasarelaPruebasService,
+  TARJETAS_DE_PRUEBA,
+  validarTarjeta,
+} from '../../services/pasarela-pruebas.service';
 
 interface LineaVenta {
   producto: Producto;
@@ -59,6 +65,11 @@ export class Ventas implements OnInit {
     return [{ texto: 'Exacto', monto: t }, ...[20, 50, 100, 200].filter((b) => b > t).slice(0, 3).map((b) => ({ texto: `S/ ${b}`, monto: b }))];
   });
   protected readonly vueltoUltimo = signal<{ recibido: number; vuelto: number } | null>(null);
+  private readonly pasarela = inject(PasarelaPruebasService);
+  protected readonly nombreMetodo = NOMBRE_METODO_PAGO;
+  protected readonly tarjetasDePrueba = TARJETAS_DE_PRUEBA;
+  /** Datos de la tarjeta: solo viven en el navegador hasta generar el token y luego se borran. */
+  protected tarjeta: DatosTarjeta = tarjetaVacia();
 
   protected texto = '';
   protected metodoPago: MetodoPago = 'EFECTIVO';
@@ -194,8 +205,9 @@ export class Ventas implements OnInit {
     return '';
   }
 
-  cobrar(): void {
-    const problema = this.validarComprobante();
+  async cobrar(): Promise<void> {
+    const problema =
+      this.validarComprobante() || (this.metodoPago === 'PASARELA' ? validarTarjeta(this.tarjeta) : '');
     if (problema) {
       this.mensaje.set('');
       this.error.set(problema);
@@ -203,6 +215,19 @@ export class Ventas implements OnInit {
     }
     this.error.set('');
     this.enviando.set(true);
+    let tokenPago: string | null = null;
+    if (this.metodoPago === 'PASARELA') {
+      try {
+        tokenPago = await this.pasarela.tokenizar(this.tarjeta);
+      } catch (e) {
+        this.enviando.set(false);
+        this.error.set((e as Error).message);
+        return;
+      } finally {
+        // El token es de un solo uso: si el cobro falla, se vuelve a pedir la tarjeta.
+        this.tarjeta = tarjetaVacia();
+      }
+    }
     const documento = this.documento.trim();
     this.api
       .registrarVenta({
@@ -211,6 +236,7 @@ export class Ventas implements OnInit {
         clienteDocumento: documento || null,
         clienteNombre: this.razonSocial.trim() || null,
         lineas: this.lineas().map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad })),
+        tokenPago,
       })
       .subscribe({
         next: (venta) => {
@@ -241,4 +267,8 @@ export class Ventas implements OnInit {
   imprimir(): void {
     window.print();
   }
+}
+
+function tarjetaVacia(): DatosTarjeta {
+  return { numero: '', vencimiento: '', cvv: '', titular: '' };
 }

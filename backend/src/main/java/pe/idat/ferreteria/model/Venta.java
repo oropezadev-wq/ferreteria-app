@@ -77,6 +77,17 @@ public class Venta {
     @Column(length = 150)
     private String motivoAnulacion;
 
+    /** Solo en ventas cobradas por la pasarela: identificador del cobro, para devolverlo al anular. */
+    @Column(length = 40)
+    private String pagoIdCargo;
+
+    @Column(length = 10)
+    private String pagoAutorizacion;
+
+    /** Marca y últimos 4 dígitos de la tarjeta. El número completo nunca llega al sistema. */
+    @Column(length = 30)
+    private String pagoTarjeta;
+
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL)
     private List<DetalleVenta> detalles = new ArrayList<>();
 
@@ -106,6 +117,13 @@ public class Venta {
     public void anular(String motivo) {
         this.estado = EstadoVenta.ANULADA;
         this.motivoAnulacion = motivo;
+    }
+
+    /** Guarda los datos del cobro aprobado por la pasarela. */
+    public void registrarCobro(String idCargo, String autorizacion, String tarjeta) {
+        this.pagoIdCargo = idCargo;
+        this.pagoAutorizacion = autorizacion;
+        this.pagoTarjeta = tarjeta;
     }
 
     public boolean isAnulada() {
@@ -174,6 +192,18 @@ public class Venta {
 
     public String getMotivoAnulacion() {
         return motivoAnulacion;
+    }
+
+    public String getPagoIdCargo() {
+        return pagoIdCargo;
+    }
+
+    public String getPagoAutorizacion() {
+        return pagoAutorizacion;
+    }
+
+    public String getPagoTarjeta() {
+        return pagoTarjeta;
     }
 
     public List<DetalleVenta> getDetalles() {

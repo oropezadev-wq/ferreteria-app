@@ -67,7 +67,7 @@
             <td class="text-nowrap texto-sec">{{ v.fecha | date: 'dd/MM HH:mm' }}</td>
             <td class="text-nowrap celda-principal">{{ v.comprobante }}</td>
             <td>{{ v.clienteNombre ?? 'Cliente varios' }}</td>
-            <td class="text-nowrap">{{ v.metodoPago === 'YAPE' ? 'Yape / Plin' : (v.metodoPago === 'TARJETA' ? 'Tarjeta' : 'Efectivo') }}</td>
+            <td class="text-nowrap">{{ nombreMetodo[v.metodoPago] }}</td>
             <td class="text-end fw-semibold">{{ v.total | currency: 'PEN' : 'S/ ' }}</td>
             <td>
               @if (v.estado === 'ANULADA') {

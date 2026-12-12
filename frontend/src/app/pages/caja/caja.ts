@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { MetodoPago, TurnoCaja, Venta } from '../../models/modelos';
+import { NOMBRE_METODO_PAGO, TurnoCaja, Venta } from '../../models/modelos';
 import { ApiService, fechaIso, mensajeDeError } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
@@ -27,7 +27,7 @@ export class Caja implements OnInit {
       (v) => v.vendedor === nombre && v.fecha >= turno.fechaApertura && (!turno.fechaCierre || v.fecha <= turno.fechaCierre),
     );
   });
-  protected readonly metodo: Record<MetodoPago, string> = { EFECTIVO: 'Efectivo', TARJETA: 'Tarjeta', YAPE: 'Yape / Plin' };
+  protected readonly metodo = NOMBRE_METODO_PAGO;
 
   protected readonly turno = signal<TurnoCaja | null>(null);
   protected readonly cerrado = signal<TurnoCaja | null>(null);
